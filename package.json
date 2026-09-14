@@ -1,0 +1,17 @@
+{
+  "name": "sort-cell",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "cannon-es": "0.20.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@rollup/wasm-node": "4.70.2"
+  }
+}

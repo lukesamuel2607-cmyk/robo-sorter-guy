@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sort Cell</title>
+  <style>
+    :root { color-scheme: dark; --base: #0b131b; --panel: #121e27; --line: #263b48; --text: #e9f1f3; --muted: #a4bac3; --mint: #78e4bc; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: var(--base); color: var(--text); font: 14px/1.5 system-ui, sans-serif; }
+    main { max-width: 1380px; margin: 0 auto; padding: 25px clamp(12px, 3vw, 40px) 30px; }
+    header, .bar, .bar-left, .actions { display: flex; align-items: center; }
+    header { justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+    h1 { margin: 0; font: 650 clamp(26px, 5vw, 37px)/1.05 system-ui, sans-serif; letter-spacing: -.052em; }
+    header p { color: var(--muted); margin: 5px 0 0; font-size: 14px; }
+    .actions { gap: 8px; flex-wrap: wrap; justify-content: end; }
+    button { background: #1a2b36; color: var(--text); border: 1px solid #3a5364; border-radius: 6px; font: 600 13px/1 system-ui; padding: 12px 14px; cursor: pointer; white-space: nowrap; }
+    button:hover, button:focus-visible { border-color: var(--mint); }
+    button.primary { background: #b0edce; color: #0d2920; border-color: #b0edce; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 285px; gap: 15px; align-items: start; }
+    .simulation, aside section { min-width: 0; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--panel); }
+    .bar { padding: 0 14px; min-height: 49px; justify-content: space-between; gap: 10px; }
+    .bar-left { gap: 9px; }
+    .dot { background: var(--mint); border-radius: 50%; height: 7px; width: 7px; }
+    .dot[data-status="paused"], .dot[data-status="fault"] { background: #f0ae5c; }
+    .bar strong { font-weight: 620; color: var(--text); }
+    .mono { font: 500 12px/1.5 ui-monospace, Consolas, monospace; color: var(--muted); }
+    .view { position: relative; width: 100%; height: clamp(360px, 66vh, 680px); border-block: 1px solid var(--line); }
+    #cell { display: block; width: 100%; height: 100%; touch-action: none; }
+    .view .tag { position: absolute; pointer-events: none; left: 14px; bottom: 13px; padding: 4px 9px; background: #111f2bd9; border: 1px solid #405360; border-radius: 4px; }
+    aside { display: grid; gap: 13px; }
+    aside section { padding: 13px; }
+    h2 { margin: 0 0 9px; color: var(--text); font-size: 14px; line-height: 1.25; font-weight: 650; }
+    .sensor-row { display: flex; align-items: baseline; justify-content: space-between; }
+    #sensor { display: block; width: 100%; max-height: 182px; object-fit: contain; image-rendering: pixelated; background: #1b2f39; border: 1px solid #304751; border-radius: 5px; }
+    #sensor-readout { display: block; margin-top: 7px; }
+    #wrist-feed { display: block; width: 100%; height: auto; background: #1b2f39; border: 1px solid #304751; border-radius: 5px; }
+    .sensor-row .small-button { padding: 4px 8px; font-size: 11px; margin-bottom: 7px; }
+    button[aria-pressed="true"] { border-color: var(--mint); }
+    .inventory { list-style: none; padding: 0; margin: 0; }
+    .inventory li { display: grid; grid-template-columns: 9px 1fr auto; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #233640; font-size: 12px; }
+    .inventory i { width: 8px; height: 8px; border-radius: 50%; background: var(--color); }
+    .inventory span:last-child { color: var(--muted); }
+    .inventory [data-state="sorted"] span:last-child { color: var(--mint); }
+    .inventory [data-state="active"] span:last-child { color: #f7c279; }
+    .events { list-style: none; padding: 0; margin: 0; font-size: 12px; min-height: 75px; color: var(--muted); }
+    .events li { display: grid; grid-template-columns: 41px 1fr; gap: 3px; margin-bottom: 4px; }
+    .events time { font-family: ui-monospace, Consolas, monospace; }
+    #error { margin: 15px; color: #ffd39d; }
+    @media (max-width: 850px) { .layout { grid-template-columns: minmax(0, 1fr) 235px; } .actions button { padding: 10px; } }
+    @media (max-width: 670px) { header { align-items: flex-start; flex-direction: column; } .layout { grid-template-columns: 1fr; } aside { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 460px) { aside { grid-template-columns: 1fr; } .bar .mono { font-size: 11px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div><h1>Sort Cell</h1><p>Autonomous 3D pick-and-place</p></div>
+      <nav class="actions" aria-label="Simulation controls">
+        <button id="mode" aria-pressed="false" title="Switch modes and restart the cycle">Mode: Batch</button>
+        <button id="grip" aria-pressed="false" title="G">Grip: Normal</button>
+        <button id="view" title="C">Overhead view</button>
+        <button id="reset" title="R">New layout</button>
+        <button id="pause" class="primary" title="Space">Pause</button>
+      </nav>
+    </header>
+    <div class="layout">
+      <section class="simulation" aria-label="3D workcell">
+        <div class="bar"><div class="bar-left"><span class="dot" id="status-dot"></span><strong id="phase">Starting</strong></div><span class="mono" id="clock">0.0 s</span></div>
+        <div class="view"><canvas id="cell" aria-label="Robotic arm and sorting table"></canvas><span id="seed" class="tag mono"></span></div>
+        <div class="bar"><span class="mono" id="contact">0 / 3 fingers in contact</span><span class="mono" id="view-help">Drag to orbit · scroll to zoom</span></div>
+        <p id="error" hidden></p>
+      </section>
+      <aside aria-label="Workcell telemetry">
+        <section>
+          <div class="sensor-row"><h2>Wrist camera</h2><button id="wrist-toggle" class="small-button" aria-pressed="false" title="W">Expand</button></div>
+          <canvas id="wrist-feed" width="256" height="144" aria-label="Live view from beneath the robot wrist"></canvas>
+        </section>
+        <section>
+          <div class="sensor-row"><h2>Overhead scan</h2><span class="mono">240 × 240</span></div>
+          <canvas id="sensor" width="240" height="240" aria-label="Workpiece and basket segmentation"></canvas>
+          <span class="mono" id="sensor-readout"></span>
+        </section>
+        <section>
+          <div class="sensor-row"><h2>Workpieces</h2><span class="mono" id="count">0 / 3 sorted</span></div>
+          <ul class="inventory">
+            <li id="item-sphere" style="--color:#a9db5f"><i></i><span>Lime sphere</span><span>Waiting</span></li>
+            <li id="item-block" style="--color:#f6af4b"><i></i><span>Amber block</span><span>Waiting</span></li>
+            <li id="item-cylinder" style="--color:#f77178"><i></i><span>Coral cylinder</span><span>Waiting</span></li>
+          </ul>
+          <span class="mono" id="grip-results">0 dropped · 0 recovered</span>
+        </section>
+        <section><h2>Recent events</h2><ol id="events" class="events"></ol></section>
+      </aside>
+    </div>
+  </main>
+  <!-- BUNDLE -->
+</body>
+</html>
