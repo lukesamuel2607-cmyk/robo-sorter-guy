@@ -1,5 +1,7 @@
 # Sort Cell
 
+[click link play](https://lukesamuel2607-cmyk.github.io/robo-sorter-guy/)
+
 Sort Cell is a browser simulation of a 3D robot arm that finds, picks up, and sorts three workpieces into a basket. The three-finger gripper has two powered hinges per finger. It holds workpieces by gripping them against gravity, then releases them to fall and settle in the basket.
 
 ## Run
